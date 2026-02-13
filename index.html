@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D模型查看器</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <div id="container">
+        <div id="canvas-container">
+            <!-- 白天/夜晚切换横线 -->
+            <div class="day-night-line" id="day-night-line"></div>
+            <div class="day-night-handle" id="day-night-handle">
+                <div class="sun-rays" id="sun-rays"></div>
+            </div>
+            <div class="model-scale-line" id="model-scale-line"></div>
+            <div class="model-scale-handle" id="model-scale-handle"></div>
+            <div id="loading-indicator" class="loading-indicator">
+                <div class="loading-spinner"></div>
+                <div class="loading-text">加载中...</div>
+            </div>
+            <!-- 全屏截图按钮 -->
+            <div class="screenshot-button" id="fullscreen-screenshot-button" onclick="takeIsometricScreenshots()">
+                <span>📷</span>
+            </div>
+        </div>
+        
+        <!-- 左侧控制面板 -->
+        <div id="controls" class="control-panel left-panel">
+            <div class="panel-header">
+                <h3>3D模型控制</h3>
+            </div>
+            
+            <div class="file-buttons" style="padding: 15px;">
+                <label class="file-button">
+                    加载模型
+                    <input type="file" id="model-file" accept=".glb,.gltf,.obj,.stl,.ply,.3ds,.dae" multiple>
+                </label>
+                <label class="file-button">
+                    加载文件夹
+                    <input type="file" id="folder-select" webkitdirectory directory multiple accept=".glb,.gltf,.obj,.stl,.ply,.3ds,.dae">
+                </label>
+            </div>
+            
+            <div class="panel-section">
+                <div class="section-header">
+                    <h4>当前模型</h4>
+                </div>
+                <div class="section-content">
+                    <div id="current-model-display" class="current-model">
+                        <span>未加载模型</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="panel-section">
+                <div class="section-header">
+                    <h4>模型列表</h4>
+                </div>
+                <div class="section-content">
+                    <ul id="model-list" class="model-list">
+                        <li>选择文件夹后显示模型列表</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 右侧参数面板 -->
+        <div id="params-panel" class="control-panel right-panel">
+            <!-- 标签栏 -->
+            <div class="tab-bar">
+                <button class="tab-button active" data-tab="basic">基础</button>
+                <button class="tab-button" data-tab="render">渲染</button>
+                <button class="tab-button" data-tab="view">视图</button>
+                <button class="tab-button" data-tab="info">信息</button>
+            </div>
+            
+            <!-- 基础标签内容 -->
+            <div class="tab-content active" id="basic-content">
+                
+                <div class="panel-section">
+                    <div class="section-header">
+                        <h4>模型变换</h4>
+                    </div>
+                    <div class="section-content">
+                        <div class="param-group">
+                            <label><span>缩放:</span> <input type="number" id="model-scale-input" min="0.1" max="10" step="0.1" value="1"></label>
+                            <input type="range" id="model-scale-slider" min="0.1" max="10" step="0.1" value="1">
+                        </div>
+                        <div class="param-group">
+                            <label><span>旋转 X:</span> <span class="input-with-unit"><input type="number" id="model-rotation-x-input" min="0" max="360" step="1" value="0"><span>°</span></span></label>
+                            <input type="range" id="model-rotation-x-slider" min="0" max="360" step="1" value="0">
+                        </div>
+                        <div class="param-group">
+                            <label><span>旋转 Y:</span> <span class="input-with-unit"><input type="number" id="model-rotation-y-input" min="0" max="360" step="1" value="0"><span>°</span></span></label>
+                            <input type="range" id="model-rotation-y-slider" min="0" max="360" step="1" value="0">
+                        </div>
+                        <div class="param-group">
+                            <label><span>旋转 Z:</span> <span class="input-with-unit"><input type="number" id="model-rotation-z-input" min="0" max="360" step="1" value="0"><span>°</span></span></label>
+                            <input type="range" id="model-rotation-z-slider" min="0" max="360" step="1" value="0">
+                        </div>
+                        <div class="param-group">
+                            <label><span>位置 X:</span> <input type="number" id="model-position-x-input" min="-10" max="10" step="0.1" value="0"></label>
+                            <input type="range" id="model-position-x-slider" min="-10" max="10" step="0.1" value="0">
+                        </div>
+                        <div class="param-group">
+                            <label><span>位置 Y:</span> <input type="number" id="model-position-y-input" min="-10" max="10" step="0.1" value="0"></label>
+                            <input type="range" id="model-position-y-slider" min="-10" max="10" step="0.1" value="0">
+                        </div>
+                        <div class="param-group">
+                            <label><span>位置 Z:</span> <input type="number" id="model-position-z-input" min="-10" max="10" step="0.1" value="0"></label>
+                            <input type="range" id="model-position-z-slider" min="-10" max="10" step="0.1" value="0">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="panel-section">
+                    <div class="section-header">
+                        <h4>显示控制增强</h4>
+                    </div>
+                    <div class="section-content">
+                        <div class="param-group">
+                            <label><span>网格大小:</span> <input type="number" id="grid-size-input" min="1" max="50" step="1" value="10"></label>
+                            <input type="range" id="grid-size-slider" min="1" max="50" step="1" value="10">
+                        </div>
+                        <div class="param-group">
+                            <label><span>坐标轴大小:</span> <input type="number" id="axes-size-input" min="1" max="20" step="0.5" value="5"></label>
+                            <input type="range" id="axes-size-slider" min="1" max="20" step="0.5" value="5">
+                        </div>
+                        <div class="param-group">
+                            <label><span>地板大小:</span> <input type="number" id="floor-size-input" min="10" max="200" step="5" value="50"></label>
+                            <input type="range" id="floor-size-slider" min="10" max="200" step="5" value="50">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="panel-section">
+                    <div class="section-header">
+                        <h4>渲染模式</h4>
+                    </div>
+                    <div class="section-content">
+                        <div class="toggle-control">
+                            <label>
+                                <span>线框模式</span>
+                                <input type="checkbox" id="wireframe-checkbox">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                        <div class="param-group">
+                            <label>模型颜色</label>
+                            <input type="color" id="model-color-picker" value="#0077ff">
+                        </div>
+                        <div class="texture-controls">
+                            <div class="toggle-control">
+                                <label>
+                                    <span>无贴图</span>
+                                    <input type="checkbox" id="texture-toggle">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                            <div class="custom-texture-input" id="custom-texture-container">
+                                <input type="file" id="custom-texture-input" accept="image/*" style="display: none;">
+                                <label for="custom-texture-input" class="file-input-label">选择贴图文件</label>
+                                <span id="selected-texture-file" class="file-name">未选择文件</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 渲染标签内容 -->
+            <div class="tab-content" id="render-content">
+                <div class="panel-section">
+                    <div class="section-header">
+                        <h4>光照参数</h4>
+                    </div>
+                    <div class="section-content">
+                        <div class="param-group">
+                            <label><span>环境光强度:</span> <input type="number" id="ambient-light-input" min="0" max="1" step="0.1" value="0.5"></label>
+                            <input type="range" id="ambient-light-slider" min="0" max="1" step="0.1" value="0.5">
+                        </div>
+                        <div class="param-group">
+                            <label><span>环境光颜色</span></label>
+                            <input type="color" id="ambient-light-color" value="#ffffff">
+                        </div>
+                        <div class="param-group">
+                            <label><span>方向光强度:</span> <input type="number" id="directional-light-input" min="0" max="2" step="0.1" value="0.8"></label>
+                            <input type="range" id="directional-light-slider" min="0" max="2" step="0.1" value="0.8">
+                        </div>
+                        <div class="light-presets">
+                            <label><span>光照预设</span></label>
+                            <select id="light-presets">
+                                <option value="default">默认</option>
+                                <option value="day">白天</option>
+                                <option value="night">夜晚</option>
+                                <option value="indoor">室内</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="panel-section">
+                    <div class="section-header">
+                        <h4>环境光控制</h4>
+                    </div>
+                    <div class="section-content">
+                        <div class="toggle-controls">
+                            <div class="toggle-control">
+                                <label>
+                                    <span>环境光</span>
+                                    <input type="checkbox" id="ambient-light-toggle" checked>
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="light-rotation-control">
+                            <div class="rotation-circle" id="ambient-light-rotation">
+                                <div class="rotation-handle initial" id="ambient-light-handle"></div>
+                            </div>
+                            <p class="control-hint">拖动圆形手柄旋转环境光方向</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="panel-section">
+                    <div class="section-header">
+                        <h4>方向光控制</h4>
+                    </div>
+                    <div class="section-content">
+                        <div class="light-controls-container">
+                            <div class="light-control-row">
+                                <div class="toggle-control">
+                                    <label>
+                                        <span>右上前方光</span>
+                                        <input type="checkbox" id="directional-light-1-toggle" checked>
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                                <input type="color" id="directional-light-1-color" value="#ffffff" class="light-color-picker">
+                            </div>
+                            <div class="light-control-row">
+                                <div class="toggle-control">
+                                    <label>
+                                        <span>左上前方光</span>
+                                        <input type="checkbox" id="directional-light-2-toggle" checked>
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                                <input type="color" id="directional-light-2-color" value="#ffffff" class="light-color-picker">
+                            </div>
+                            <div class="light-control-row">
+                                <div class="toggle-control">
+                                    <label>
+                                        <span>右上后方光</span>
+                                        <input type="checkbox" id="directional-light-3-toggle" checked>
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                                <input type="color" id="directional-light-3-color" value="#ffffff" class="light-color-picker">
+                            </div>
+                            <div class="light-control-row">
+                                <div class="toggle-control">
+                                    <label>
+                                        <span>左上后方光</span>
+                                        <input type="checkbox" id="directional-light-4-toggle" checked>
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                                <input type="color" id="directional-light-4-color" value="#ffffff" class="light-color-picker">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="panel-section">
+                    <div class="section-header">
+                        <h4>材质属性控制</h4>
+                    </div>
+                    <div class="section-content">
+                        <div class="param-group">
+                            <label><span>材质类型</span></label>
+                            <select id="material-type">
+                                <option value="standard">标准材质</option>
+                                <option value="physical">物理材质</option>
+                                <option value="lambert">Lambert材质</option>
+                            </select>
+                        </div>
+                        <div class="param-group">
+                            <label><span>粗糙度:</span> <input type="number" id="roughness-input" min="0" max="1" step="0.01" value="0.5"></label>
+                            <input type="range" id="roughness-slider" min="0" max="1" step="0.01" value="0.5">
+                        </div>
+                        <div class="param-group">
+                            <label><span>金属度:</span> <input type="number" id="metalness-input" min="0" max="1" step="0.01" value="0.3"></label>
+                            <input type="range" id="metalness-slider" min="0" max="1" step="0.01" value="0.3">
+                        </div>
+                        <div class="param-group">
+                            <label><span>高光强度:</span> <input type="number" id="shininess-input" min="0" max="100" step="1" value="30"></label>
+                            <input type="range" id="shininess-slider" min="0" max="100" step="1" value="30">
+                        </div>
+                        <div class="param-group">
+                            <label><span>自发光颜色</span></label>
+                            <input type="color" id="emissive-color" value="#000000">
+                        </div>
+                        <div class="param-group">
+                            <label><span>自发光强度:</span> <input type="number" id="emissive-intensity-input" min="0" max="1" step="0.1" value="0"></label>
+                            <input type="range" id="emissive-intensity-slider" min="0" max="1" step="0.1" value="0">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="panel-section">
+                    <div class="section-header">
+                        <h4>阴影控制</h4>
+                    </div>
+                    <div class="section-content">
+                        <div class="toggle-controls">
+                            <div class="toggle-control">
+                                <label>
+                                    <span>阴影</span>
+                                    <input type="checkbox" id="shadows-toggle" checked>
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="param-group">
+                            <label><span>阴影半径:</span> <input type="number" id="shadow-radius-input" min="0" max="10" step="0.5" value="4"></label>
+                            <input type="range" id="shadow-radius-slider" min="0" max="10" step="0.5" value="4">
+                        </div>
+                        <div class="param-group">
+                            <label><span>阴影贴图分辨率</span></label>
+                            <select id="shadow-map-resolution">
+                                <option value="1024">1024x1024</option>
+                                <option value="2048" selected>2048x2048</option>
+                                <option value="4096">4096x4096</option>
+                            </select>
+                        </div>
+                        <div class="param-group">
+                            <label><span>阴影偏差:</span> <input type="number" id="shadow-bias-input" min="-0.01" max="0.01" step="0.0001" value="-0.0001"></label>
+                            <input type="range" id="shadow-bias-slider" min="-0.01" max="0.01" step="0.0001" value="-0.0001">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="panel-section">
+                    <div class="section-header">
+                        <h4>渲染质量控制</h4>
+                    </div>
+                    <div class="section-content">
+                        <div class="param-group">
+                            <label><span>抗锯齿</span></label>
+                            <select id="antialias-level">
+                                <option value="0">关闭</option>
+                                <option value="2">2x</option>
+                                <option value="4" selected>4x</option>
+                                <option value="8">8x</option>
+                            </select>
+                        </div>
+                        <div class="param-group">
+                            <label><span>渲染分辨率:</span> <span class="input-with-unit"><input type="number" id="render-resolution-input" min="50" max="200" step="10" value="100"><span>%</span></span></label>
+                            <input type="range" id="render-resolution-slider" min="50" max="200" step="10" value="100">
+                        </div>
+                        <div class="toggle-controls">
+                            <div class="toggle-control">
+                                <label>
+                                    <span>Bloom效果</span>
+                                    <input type="checkbox" id="bloom-toggle">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 视图标签内容 -->
+            <div class="tab-content" id="view-content">
+                <div class="panel-section">
+                    <div class="section-header">
+                        <h4>显示控制</h4>
+                    </div>
+                    <div class="section-content">
+                        <div class="toggle-controls">
+                            <div class="toggle-control">
+                                <label>
+                                    <span>网格线</span>
+                                    <input type="checkbox" id="grid-toggle">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                            <div class="toggle-control">
+                                <label>
+                                    <span>坐标轴</span>
+                                    <input type="checkbox" id="axes-toggle">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                            <div class="toggle-control">
+                                <label>
+                                    <span>地板</span>
+                                    <input type="checkbox" id="floor-toggle">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="reset-buttons">
+                            <button onclick="resetCameraPosition()">重置相机</button>
+                            <button onclick="resetModelPosition()">重置模型</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="panel-section">
+                    <div class="section-header">
+                        <h4>正交视角</h4>
+                    </div>
+                    <div class="section-content">
+                        <div class="camera-presets">
+                            <button onclick="setCameraPreset('front')">前视图</button>
+                            <button onclick="setCameraPreset('back')">后视图</button>
+                            <button onclick="setCameraPreset('left')">左视图</button>
+                            <button onclick="setCameraPreset('right')">右视图</button>
+                            <button onclick="setCameraPreset('top')">顶视图</button>
+                            <button onclick="setCameraPreset('bottom')">底视图</button>
+                        </div>
+                        <div class="toggle-control">
+                            <label>
+                                <span>正交视图</span>
+                                <input type="checkbox" id="orthographic-toggle">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                        <div class="param-group">
+                            <label><span>正交视角距离:</span> <input type="number" id="orthographic-distance-input" min="0.1" max="30" step="0.1" value="1"></label>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="panel-section">
+                    <div class="section-header">
+                        <h4>等距视角</h4>
+                    </div>
+                    <div class="section-content">
+                        <div class="camera-presets">
+                            <button onclick="setCameraPreset('isometric-front-right')">前右等距</button>
+                            <button onclick="setCameraPreset('isometric-front-left')">前左等距</button>
+                            <button onclick="setCameraPreset('isometric-back-right')">后右等距</button>
+                            <button onclick="setCameraPreset('isometric-back-left')">后左等距</button>
+                        </div>
+                        <div class="param-group">
+                            <label><span>等距视角距离:</span> <input type="number" id="isometric-distance-input" min="0.1" max="30" step="0.1" value="1"></label>
+                        </div>
+                        <div class="control-hint">等距视角提供了三维模型的斜向视图，便于观察整体结构</div>
+                    </div>
+                </div>
+                
+                <div class="panel-section">
+                    <div class="section-header">
+                        <h4>相机控制</h4>
+                    </div>
+                    <div class="section-content">
+                        <div class="param-group">
+                            <label><span>相机距离:</span> <input type="number" id="camera-distance-input" min="1" max="30" step="0.5" value="10"></label>
+                            <input type="range" id="camera-distance-slider" min="1" max="30" step="0.5" value="10">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="panel-section">
+                    <div class="section-header">
+                        <h4>截图功能</h4>
+                    </div>
+                    <div class="section-content">
+                        <div class="light-control-row">
+                            <div class="toggle-control">
+                                <label>
+                                    <span>截图提示框</span>
+                                    <input type="checkbox" id="screenshot-frame-toggle">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="screenshot-presets" style="margin: 5px 0;">
+                            <label style="display: block; margin-bottom: 3px; font-size: 13px; color: #666;">截图预设</label>
+                            <select id="screenshot-preset" style="width: 100%; padding: 4px; font-size: 12px; border: 1px solid #ddd; border-radius: 4px;">
+                                <option value="custom">自定义</option>
+                                <option value="16:9">16:9 (1920x1080)</option>
+                                <option value="4:3">4:3 (1024x768)</option>
+                                <option value="1:1">1:1 (800x800)</option>
+                                <option value="21:9">21:9 (2560x1080)</option>
+                                <option value="mobile">手机 (1080x1920)</option>
+                            </select>
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; width: 100%; box-sizing: border-box;">
+                            <div class="param-group" style="display: flex; align-items: center; gap: 5px; margin-bottom: 0; width: 100%; box-sizing: border-box;">
+                                <label style="white-space: nowrap; min-width: 20px;">X:</label>
+                                <input type="number" id="screenshot-x" min="0" step="1" value="0" style="flex: 1; max-width: none; width: 100%; box-sizing: border-box;">
+                            </div>
+                            <div class="param-group" style="display: flex; align-items: center; gap: 5px; margin-bottom: 0; width: 100%; box-sizing: border-box;">
+                                <label style="white-space: nowrap; min-width: 20px;">Y:</label>
+                                <input type="number" id="screenshot-y" min="0" step="1" value="0" style="flex: 1; max-width: none; width: 100%; box-sizing: border-box;">
+                            </div>
+                            <div class="param-group" style="display: flex; align-items: center; gap: 5px; margin-bottom: 0; width: 100%; box-sizing: border-box;">
+                                <label style="white-space: nowrap; min-width: 20px;">W:</label>
+                                <input type="number" id="screenshot-width" min="10" step="1" value="800" style="flex: 1; max-width: none; width: 100%; box-sizing: border-box;">
+                            </div>
+                            <div class="param-group" style="display: flex; align-items: center; gap: 5px; margin-bottom: 0; width: 100%; box-sizing: border-box;">
+                                <label style="white-space: nowrap; min-width: 20px;">H:</label>
+                                <input type="number" id="screenshot-height" min="10" step="1" value="600" style="flex: 1; max-width: none; width: 100%; box-sizing: border-box;">
+                            </div>
+                        </div>
+                        <div class="reset-buttons">
+                            <button onclick="takeScreenshot()">截图保存</button>
+                            <button onclick="resetScreenshotArea()">重置区域</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 信息标签内容 -->
+            <div class="tab-content" id="info-content">
+                <div class="panel-section">
+                    <div class="section-header">
+                        <h4>模型详细信息</h4>
+                    </div>
+                    <div class="section-content">
+                        <div id="model-info" class="model-info">
+                            <div class="info-item">
+                                <label>模型名称:</label>
+                                <span id="model-name">未选择模型</span>
+                            </div>
+                            <div class="info-item">
+                                <label>模型大小:</label>
+                                <span id="model-size">-</span>
+                            </div>
+                            <div class="info-item">
+                                <label>面数:</label>
+                                <span id="model-faces">-</span>
+                            </div>
+                            <div class="info-item">
+                                <label>顶点数:</label>
+                                <span id="model-vertices">-</span>
+                            </div>
+                            <div class="info-item">
+                                <label>边数:</label>
+                                <span id="model-edges">-</span>
+                            </div>
+                            <div class="info-item">
+                                <label>材质数量:</label>
+                                <span id="model-materials">-</span>
+                            </div>
+                            <div class="info-item">
+                                <label>贴图数量:</label>
+                                <span id="model-textures">-</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="panel-section">
+                    <div class="section-header">
+                        <h4>场景信息</h4>
+                    </div>
+                    <div class="section-content">
+                        <div id="scene-info" class="scene-info">
+                            <div class="info-item">
+                                <label>总对象数:</label>
+                                <span id="scene-objects">-</span>
+                            </div>
+                            <div class="info-item">
+                                <label>网格数:</label>
+                                <span id="scene-meshes">-</span>
+                            </div>
+                            <div class="info-item">
+                                <label>灯光数:</label>
+                                <span id="scene-lights">-</span>
+                            </div>
+                            <div class="info-item">
+                                <label>场景边界:</label>
+                                <span id="scene-bounds">-</span>
+                            </div>
+                            <div class="info-item">
+                                <label>纹理内存:</label>
+                                <span id="texture-memory">-</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="panel-section">
+                    <div class="section-header">
+                        <h4>性能信息</h4>
+                    </div>
+                    <div class="section-content">
+                        <div id="performance-info" class="performance-info">
+                            <div class="info-item">
+                                <label>FPS:</label>
+                                <span id="fps-value">-</span>
+                            </div>
+                            <div class="info-item">
+                                <label>渲染时间:</label>
+                                <span id="render-time-value">-</span>
+                            </div>
+                            <div class="info-item">
+                                <label>性能等级:</label>
+                                <span id="performance-level">-</span>
+                            </div>
+                            <div class="info-item">
+                                <label>优化建议:</label>
+                                <span id="optimization-tips">-</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    
+    <script src="lib/three.min.js"></script>
+    <script src="https://unpkg.com/three@0.132.2/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://unpkg.com/three@0.132.2/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="https://unpkg.com/three@0.132.2/examples/js/loaders/OBJLoader.js"></script>
+    <script src="https://unpkg.com/three@0.132.2/examples/js/loaders/MTLLoader.js"></script>
+    <script src="https://unpkg.com/three@0.132.2/examples/js/loaders/STLLoader.js"></script>
+    <script src="https://unpkg.com/three@0.132.2/examples/js/loaders/PLYLoader.js"></script>
+    <script src="https://unpkg.com/three@0.132.2/examples/js/loaders/TDSLoader.js"></script>
+    <script src="https://unpkg.com/three@0.132.2/examples/js/loaders/ColladaLoader.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="js/main.js"></script>
+    <script src="js/model-loader.js"></script>
+    <script src="js/controls.js"></script>
+    <script src="js/folder-handler.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const sectionHeaders = document.querySelectorAll('.section-header');
+            
+            // 为每个面板头部添加点击事件
+            sectionHeaders.forEach(header => {
+                header.addEventListener('click', function() {
+                    // 检查按钮是否被禁用
+                    if (this.classList.contains('disabled')) return;
+                    
+                    // 切换collapsed类
+                    this.classList.toggle('collapsed');
+                    
+                    // 获取对应的内容部分
+                    const content = this.nextElementSibling;
+                    if (content && content.classList.contains('section-content')) {
+                        // 切换内容的collapsed类
+                        content.classList.toggle('collapsed');
+                        
+                        // 直接切换，不添加平滑过渡效果
+                        if (content.classList.contains('collapsed')) {
+                            // 折叠
+                            content.style.maxHeight = '0';
+                            content.style.opacity = '0';
+                        } else {
+                            // 展开
+                            content.style.maxHeight = content.scrollHeight + 'px';
+                            content.style.opacity = '1';
+                        }
+                    }
+                });
+            });
+            
+            // 初始化标签切换功能
+            const tabButtons = document.querySelectorAll('.tab-button');
+            
+            tabButtons.forEach(button => {
+                button.addEventListener('click', function() {
+                    // 检查按钮是否被禁用
+                    if (this.classList.contains('disabled')) return;
+                    
+                    // 移除所有标签的active类
+                    tabButtons.forEach(btn => btn.classList.remove('active'));
+                    
+                    // 添加当前标签的active类
+                    this.classList.add('active');
+                    
+                    // 获取标签对应的内容ID
+                    const tabId = this.getAttribute('data-tab');
+                    const contentId = tabId + '-content';
+                    
+                    // 隐藏所有内容
+                    const tabContents = document.querySelectorAll('.tab-content');
+                    tabContents.forEach(content => {
+                        content.classList.remove('active');
+                        // 添加淡出效果
+                        content.style.opacity = '0';
+                        content.style.transform = 'translateY(10px)';
+                    });
+                    
+                    // 显示当前标签的内容，添加淡入效果
+                    const currentContent = document.getElementById(contentId);
+                    if (currentContent) {
+                        setTimeout(() => {
+                            currentContent.classList.add('active');
+                            currentContent.style.opacity = '1';
+                            currentContent.style.transform = 'translateY(0)';
+                        }, 100);
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>
